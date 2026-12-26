@@ -294,8 +294,12 @@
                         </svg>
                     </div>
 
-                    <!-- Atalhos Rápidos das 13 Partes -->
-                    <div id="partButtonsGrid" class="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+                    <!-- Atalhos Rápidos das Partes -->
+                    <div class="mt-4 mb-2 flex items-center justify-between gap-2">
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Clique no nome para configurar; use ✓/+ para incluir ou remover. Revisões gerais são exclusivas.</p>
+                        <span id="selectedPartsCount" class="shrink-0 text-xs font-semibold text-emerald-600 dark:text-emerald-400"></span>
+                    </div>
+                    <div id="partButtonsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
 
                     <!-- Barra Destacada: Revisão Geral Completa -->
                     <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
@@ -328,7 +332,7 @@
                     <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                         <div>
                             <span class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-2">
-                                Peça Selecionada
+                                Peça para Configurar
                             </span>
                             <h2 id="selectedPartTitle" class="text-xl font-bold leading-snug">Suspensão</h2>
                             <p id="selectedPartDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -421,7 +425,7 @@
         // ============================================================
         const WHATSAPP_NUMBER = '5535998972238';
 
-        // Catálogo completo das 13 áreas clicáveis + 2 opções de Revisão Geral (15 opções)
+        // Catálogo de 17 peças individuais + 2 opções exclusivas de Revisão Geral
         const BIKE_PARTS = {
             suspensao: {
                 id: 'suspensao',
@@ -732,27 +736,40 @@
         document.addEventListener('DOMContentLoaded', () => {
             const state = {
                 partId: 'suspensao',
-                symptoms: [],
-                tier: 'servico'
+                selectedPartIds: new Set(['suspensao'])
             };
+            const partSelections = new Map();
+
+            function getPartSelection(partId) {
+                if (!partSelections.has(partId)) {
+                    const part = BIKE_PARTS[partId];
+                    const tiers = part.tiers || PART_TIERS;
+                    partSelections.set(partId, {
+                        symptoms: [],
+                        tier: tiers[0].id,
+                        fields: {
+                            rearDerailleur: '',
+                            rearDerailleurMount: '',
+                            frontDerailleur: '',
+                            crankset: '',
+                            pedals: ''
+                        }
+                    });
+                }
+                return partSelections.get(partId);
+            }
 
             const partButtonsGrid = document.getElementById('partButtonsGrid');
             const generalButtonsGrid = document.getElementById('generalButtonsGrid');
             const selectedPartTitle = document.getElementById('selectedPartTitle');
             const selectedPartDesc = document.getElementById('selectedPartDesc');
             const selectedPartNumber = document.getElementById('selectedPartNumber');
+            const selectedPartsCount = document.getElementById('selectedPartsCount');
             const symptomsContainer = document.getElementById('symptomsContainer');
             const tierContainer = document.getElementById('tierContainer');
             const customerNameInput = document.getElementById('customerName');
             const bikeModelInput = document.getElementById('bikeModel');
             const contextualPartFields = document.getElementById('contextualPartFields');
-            const partFieldValues = {
-                rearDerailleur: '',
-                rearDerailleurMount: '',
-                frontDerailleur: '',
-                crankset: '',
-                pedals: ''
-            };
             const notesInput = document.getElementById('notesInput');
             const messagePreview = document.getElementById('messagePreview');
             const whatsappBtn = document.getElementById('whatsappBtn');
@@ -763,21 +780,25 @@
             function renderPartShortcuts() {
                 partButtonsGrid.innerHTML = '';
                 generalButtonsGrid.innerHTML = '';
+                selectedPartsCount.textContent = `${state.selectedPartIds.size} ${state.selectedPartIds.size === 1 ? 'peça' : 'peças'} no orçamento`;
 
                 Object.values(BIKE_PARTS).forEach((part) => {
                     const isActive = state.partId === part.id;
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
+                    const isIncluded = state.selectedPartIds.has(part.id);
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'flex min-w-0 items-stretch gap-1';
 
                     if (part.isGeneral) {
-                        btn.className = `flex items-center gap-3 p-3 rounded-2xl border text-left transition ${
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `flex min-w-0 flex-1 items-center gap-3 p-3 rounded-2xl border text-left transition ${
                             isActive
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-lg shadow-emerald-500/25'
                                 : 'bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500/70'
                         }`;
                         btn.innerHTML = `
                             <span class="w-8 h-8 shrink-0 rounded-xl flex items-center justify-center text-xs font-extrabold ${
-                                isActive ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                isIncluded ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                             }">${part.number}</span>
                             <div class="min-w-0">
                                 <div class="text-xs sm:text-sm font-bold leading-tight truncate">${part.name}</div>
@@ -787,9 +808,13 @@
                             </div>
                         `;
                         btn.addEventListener('click', () => selectPart(part.id, false));
-                        generalButtonsGrid.appendChild(btn);
+                        wrapper.appendChild(btn);
+                        wrapper.appendChild(createPartSelectionToggle(part, isIncluded));
+                        generalButtonsGrid.appendChild(wrapper);
                     } else {
-                        btn.className = `flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition text-left ${
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = `flex min-w-0 flex-1 items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition text-left ${
                             isActive
                                 ? 'bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/20'
                                 : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-500/60'
@@ -801,15 +826,33 @@
                             <span class="truncate">${part.shortName}</span>
                         `;
                         btn.addEventListener('click', () => selectPart(part.id, false));
-                        partButtonsGrid.appendChild(btn);
+                            wrapper.appendChild(btn);
+                            wrapper.appendChild(createPartSelectionToggle(part, isIncluded));
+                            partButtonsGrid.appendChild(wrapper);
                     }
                 });
             }
 
+            function createPartSelectionToggle(part, isIncluded) {
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = `w-8 shrink-0 rounded-xl border text-sm font-bold transition ${
+                    isIncluded
+                            ? 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-500'
+                }`;
+                toggle.textContent = isIncluded ? '✓' : '+';
+                toggle.setAttribute('aria-label', `${isIncluded ? 'Remover' : 'Incluir'} ${part.name} ${isIncluded ? 'do' : 'no'} orçamento`);
+                toggle.setAttribute('aria-pressed', String(isIncluded));
+                toggle.addEventListener('click', () => togglePartSelection(part.id));
+                return toggle;
+            }
+
             function renderSymptoms(symptoms) {
                 symptomsContainer.innerHTML = '';
+                const selection = getPartSelection(state.partId);
                 symptoms.forEach((symptom) => {
-                    const isSelected = state.symptoms.includes(symptom);
+                    const isSelected = selection.symptoms.includes(symptom);
                     const chip = document.createElement('button');
                     chip.type = 'button';
                     chip.className = `px-3 py-1.5 rounded-xl text-xs font-medium border transition ${
@@ -819,18 +862,18 @@
                     }`;
                     chip.textContent = (isSelected ? '✓ ' : '+ ') + symptom;
                     chip.addEventListener('click', () => {
-                        if (state.symptoms.includes(symptom)) {
-                            state.symptoms = state.symptoms.filter((s) => s !== symptom);
+                        if (selection.symptoms.includes(symptom)) {
+                            selection.symptoms = selection.symptoms.filter((s) => s !== symptom);
                         } else {
-                            state.symptoms.push(symptom);
+                            selection.symptoms.push(symptom);
                         }
                         const mountSymptoms = [
                             'Câmbio com gancheira em formato de U',
                             'Câmbio sem gancheira parafusado'
                         ];
                         if (state.partId === 'cambio_traseiro' && mountSymptoms.includes(symptom)) {
-                            partFieldValues.rearDerailleurMount =
-                                mountSymptoms.find((mountSymptom) => state.symptoms.includes(mountSymptom)) || '';
+                            selection.fields.rearDerailleurMount =
+                                mountSymptoms.find((mountSymptom) => selection.symptoms.includes(mountSymptom)) || '';
                             renderContextualPartFields(state.partId);
                         }
                         renderSymptoms(symptoms);
@@ -844,13 +887,14 @@
                 tierContainer.innerHTML = '';
                 const part = BIKE_PARTS[state.partId];
                 const tiersList = part && part.tiers ? part.tiers : PART_TIERS;
+                const selection = getPartSelection(state.partId);
 
-                if (!tiersList.some((t) => t.id === state.tier)) {
-                    state.tier = tiersList[0].id;
+                if (!tiersList.some((t) => t.id === selection.tier)) {
+                    selection.tier = tiersList[0].id;
                 }
 
                 tiersList.forEach((tier) => {
-                    const isSelected = state.tier === tier.id;
+                    const isSelected = selection.tier === tier.id;
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = `p-2.5 rounded-xl border text-left transition ${
@@ -863,7 +907,7 @@
                         <div class="text-[11px] mt-0.5 ${isSelected ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}">${tier.desc}</div>
                     `;
                     btn.addEventListener('click', () => {
-                        state.tier = tier.id;
+                        selection.tier = tier.id;
                         renderTiers();
                         updateMessagePreview();
                     });
@@ -872,43 +916,48 @@
             }
 
             function buildMessage() {
-                const part = BIKE_PARTS[state.partId];
-                const tiersList = part && part.tiers ? part.tiers : PART_TIERS;
-                const tierObj = tiersList.find((t) => t.id === state.tier);
                 const name = customerNameInput.value.trim() || 'Não informado';
                 const bike = bikeModelInput.value.trim() || 'Não informado';
-                const symptomsText = state.symptoms.length > 0 ? state.symptoms.join(', ') : 'Preciso de avaliação';
-                const rearDerailleur = partFieldValues.rearDerailleur.trim();
-                const rearDerailleurMount = partFieldValues.rearDerailleurMount;
-                const frontDerailleur = partFieldValues.frontDerailleur.trim();
-                const crankset = partFieldValues.crankset.trim();
-                const pedals = partFieldValues.pedals.trim();
                 const notes = notesInput.value.trim();
-                const appliesTo = (...partIds) => partIds.includes(state.partId);
+                const selectedParts = Object.values(BIKE_PARTS).filter((part) => state.selectedPartIds.has(part.id));
 
                 let msg = `Olá! Gostaria de solicitar um orçamento / informação:\n\n`;
                 msg += `👤 *Cliente:* ${name}\n`;
                 msg += `🚲 *Bike:* ${bike}\n`;
-                if (appliesTo('cambio_traseiro', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao')
-                    && (rearDerailleur || rearDerailleurMount)) {
-                    const mountSuffix = rearDerailleurMount ? ` (${rearDerailleurMount})` : '';
-                    msg += `⚙️ *Câmbio traseiro:* ${rearDerailleur || 'A confirmar'}${mountSuffix}\n`;
+                if (selectedParts.length === 0) {
+                    msg += `\n⚠️ Nenhuma peça selecionada.`;
                 }
-                if (appliesTo('cambio_dianteiro', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && frontDerailleur) {
-                    msg += `⚙️ *Câmbio dianteiro:* ${frontDerailleur}\n`;
-                }
-                if (appliesTo('pedivela', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && crankset) {
-                    msg += `🔩 *Pedivela:* ${crankset}\n`;
-                }
-                if (appliesTo('pedais', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && pedals) {
-                    msg += `🦶 *Pedais:* ${pedals}\n`;
-                }
-                msg += `🔧 *Parte:* ${part.name}\n`;
-                if (part.isGeneral && part.coveredLabel) {
-                    msg += `✅ Inclui: ${part.coveredLabel}\n`;
-                }
-                msg += `⚠️ *Sintoma/Problema:* ${symptomsText}\n`;
-                msg += `⭐ *Opção desejada:* ${tierObj ? tierObj.label : 'A definir'}\n`;
+                selectedParts.forEach((part) => {
+                    const selection = getPartSelection(part.id);
+                    const tiersList = part.tiers || PART_TIERS;
+                    const tierObj = tiersList.find((tier) => tier.id === selection.tier);
+                    const symptomsText = selection.symptoms.length > 0
+                        ? selection.symptoms.join(', ')
+                        : 'Preciso de avaliação';
+                    const fields = selection.fields;
+                    const appliesTo = (...partIds) => partIds.includes(part.id);
+
+                    msg += `\n🔧 *Parte: ${part.name}*\n`;
+                    if (part.isGeneral && part.coveredLabel) {
+                        msg += `✅ Inclui: ${part.coveredLabel}\n`;
+                    }
+                    if (appliesTo('cambio_traseiro', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao')
+                        && (fields.rearDerailleur.trim() || fields.rearDerailleurMount)) {
+                        const mountSuffix = fields.rearDerailleurMount ? ` (${fields.rearDerailleurMount})` : '';
+                        msg += `⚙️ *Câmbio traseiro:* ${fields.rearDerailleur.trim() || 'A confirmar'}${mountSuffix}\n`;
+                    }
+                    if (appliesTo('cambio_dianteiro', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && fields.frontDerailleur.trim()) {
+                        msg += `⚙️ *Câmbio dianteiro:* ${fields.frontDerailleur.trim()}\n`;
+                    }
+                    if (appliesTo('pedivela', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && fields.crankset.trim()) {
+                        msg += `🔩 *Pedivela:* ${fields.crankset.trim()}\n`;
+                    }
+                    if (appliesTo('pedais', 'transmissao', 'geral_sem_suspensao', 'geral_com_suspensao') && fields.pedals.trim()) {
+                        msg += `🦶 *Pedais:* ${fields.pedals.trim()}\n`;
+                    }
+                    msg += `⚠️ *Sintoma/Problema:* ${symptomsText}\n`;
+                    msg += `⭐ *Opção desejada:* ${tierObj ? tierObj.label : 'A definir'}\n`;
+                });
                 if (notes) {
                     msg += `📝 *Observações:* ${notes}\n`;
                 }
@@ -917,6 +966,7 @@
             }
 
             function renderContextualPartFields(partId) {
+                const fields = getPartSelection(partId).fields;
                 const specs = [];
                 if (partId === 'cambio_traseiro' || partId === 'transmissao' || partId === 'geral_sem_suspensao' || partId === 'geral_com_suspensao') {
                     specs.push({ key: 'rearDerailleur', label: 'Câmbio traseiro', placeholder: 'Ex: Shimano Deore 12v', mount: true });
@@ -949,12 +999,12 @@
                         ${specs.map((s) => `
                             <div>
                                 <label for="ctx_${s.key}" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">${s.label}</label>
-                                <input type="text" id="ctx_${s.key}" value="${partFieldValues[s.key].replace(/"/g, '&quot;')}" placeholder="${s.placeholder}" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${s.mount ? 'mb-1.5' : ''}">
+                                <input type="text" id="ctx_${s.key}" value="${fields[s.key].replace(/"/g, '&quot;')}" placeholder="${s.placeholder}" class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 ${s.mount ? 'mb-1.5' : ''}">
                                 ${s.mount ? `
                                     <select id="ctx_rearDerailleurMount" aria-label="Tipo de fixação do câmbio traseiro" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                                        <option value="" ${partFieldValues.rearDerailleurMount === '' ? 'selected' : ''}>Fixação: não informada</option>
-                                        <option value="Câmbio com gancheira em formato de U" ${partFieldValues.rearDerailleurMount === 'Câmbio com gancheira em formato de U' ? 'selected' : ''}>Câmbio com gancheira em formato de U</option>
-                                        <option value="Câmbio sem gancheira parafusado" ${partFieldValues.rearDerailleurMount === 'Câmbio sem gancheira parafusado' ? 'selected' : ''}>Câmbio sem gancheira parafusado</option>
+                                        <option value="" ${fields.rearDerailleurMount === '' ? 'selected' : ''}>Fixação: não informada</option>
+                                        <option value="Câmbio com gancheira em formato de U" ${fields.rearDerailleurMount === 'Câmbio com gancheira em formato de U' ? 'selected' : ''}>Câmbio com gancheira em formato de U</option>
+                                        <option value="Câmbio sem gancheira parafusado" ${fields.rearDerailleurMount === 'Câmbio sem gancheira parafusado' ? 'selected' : ''}>Câmbio sem gancheira parafusado</option>
                                     </select>
                                 ` : ''}
                             </div>
@@ -966,7 +1016,7 @@
                     const inp = document.getElementById(`ctx_${s.key}`);
                     if (inp) {
                         inp.addEventListener('input', (e) => {
-                            partFieldValues[s.key] = e.target.value;
+                            fields[s.key] = e.target.value;
                             updateMessagePreview();
                         });
                     }
@@ -974,7 +1024,7 @@
                         const sel = document.getElementById('ctx_rearDerailleurMount');
                         if (sel) {
                             sel.addEventListener('change', (e) => {
-                                partFieldValues.rearDerailleurMount = e.target.value;
+                                fields.rearDerailleurMount = e.target.value;
                                 updateMessagePreview();
                             });
                         }
@@ -988,17 +1038,59 @@
 
             function selectPart(partId, shouldScrollOnMobile = true) {
                 if (!BIKE_PARTS[partId]) return;
-                state.partId = partId;
-                state.symptoms = [];
-
                 const part = BIKE_PARTS[partId];
-                const tiersList = part.tiers || PART_TIERS;
-                state.tier = tiersList[0].id;
+                if (part.isGeneral) {
+                    state.selectedPartIds.clear();
+                } else {
+                    state.selectedPartIds.forEach((selectedId) => {
+                        if (BIKE_PARTS[selectedId].isGeneral) state.selectedPartIds.delete(selectedId);
+                    });
+                }
+                state.selectedPartIds.add(partId);
+                state.partId = partId;
+                getPartSelection(partId);
 
+                renderSelectedPart();
+                if (shouldScrollOnMobile && window.innerWidth < 1024) {
+                    document.getElementById('diagnosticPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+
+            function togglePartSelection(partId) {
+                if (state.selectedPartIds.has(partId)) {
+                    if (state.selectedPartIds.size === 1) {
+                        showToast('Mantenha ao menos uma peça no orçamento.');
+                        return;
+                    }
+                    state.selectedPartIds.delete(partId);
+                    if (state.partId === partId) {
+                        state.partId = state.selectedPartIds.values().next().value;
+                    }
+                } else {
+                    const part = BIKE_PARTS[partId];
+                    if (part.isGeneral) {
+                        state.selectedPartIds.clear();
+                    } else {
+                        state.selectedPartIds.forEach((selectedId) => {
+                            if (BIKE_PARTS[selectedId].isGeneral) state.selectedPartIds.delete(selectedId);
+                        });
+                    }
+                    state.selectedPartIds.add(partId);
+                    state.partId = partId;
+                    getPartSelection(partId);
+                }
+                renderSelectedPart();
+            }
+
+            function renderSelectedPart() {
+                const part = BIKE_PARTS[state.partId];
                 document.querySelectorAll('.bike-part-group').forEach((group) => {
-                    const isCovered = part.isGeneral
-                        ? part.coveredParts.includes(group.dataset.part)
-                        : group.dataset.part === partId;
+                    const isCovered = Array.from(state.selectedPartIds).some((selectedId) => {
+                        const selectedPart = BIKE_PARTS[selectedId];
+                        return selectedPart.isGeneral
+                            ? selectedPart.coveredParts.includes(group.dataset.part)
+                            : group.dataset.part === selectedId;
+                    });
                     group.classList.toggle('active', isCovered);
                 });
 
@@ -1006,16 +1098,12 @@
                 selectedPartDesc.textContent = part.description;
                 selectedPartNumber.textContent = part.number;
 
-                renderContextualPartFields(partId);
+                renderContextualPartFields(state.partId);
 
                 renderPartShortcuts();
                 renderSymptoms(part.symptoms);
                 renderTiers();
                 updateMessagePreview();
-
-                if (shouldScrollOnMobile && window.innerWidth < 1024) {
-                    document.getElementById('diagnosticPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
             }
 
             function showToast(text) {
