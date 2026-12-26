@@ -287,7 +287,7 @@
 
                     <!-- Atalhos Rápidos das Partes -->
                     <div class="mt-4 mb-2 flex items-center justify-between gap-2">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Clique no nome para configurar; use ✓/+ para incluir ou remover. Revisões gerais são exclusivas.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Clique no nome para configurar; use ✓/+ para incluir ou remover. Revisões 18/19 e montagem 20 são exclusivas.</p>
                         <span id="selectedPartsCount" class="shrink-0 text-xs font-semibold text-emerald-600 dark:text-emerald-400"></span>
                     </div>
                     <div id="partButtonsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
@@ -296,10 +296,10 @@
                     <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                         <div class="flex items-center justify-between gap-2 mb-2.5">
                             <span class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                                Revisão Geral Completa
+                                Serviços Exclusivos
                             </span>
                             <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                Múltiplas partes de uma vez
+                                Escolha uma opção por orçamento
                             </span>
                         </div>
                         <div id="generalButtonsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
@@ -416,7 +416,7 @@
         // ============================================================
         const WHATSAPP_NUMBER = '5535998972238';
 
-        // Catálogo de 17 peças individuais + 2 opções exclusivas de Revisão Geral
+        // Catálogo de peças, montagem exclusiva e duas opções de Revisão Geral exclusivas
         const BIKE_PARTS = {
             suspensao: {
                 id: 'suspensao',
@@ -667,6 +667,19 @@
                     'Troca / upgrade de pedais'
                 ]
             },
+            montagem_bicicleta_nova: {
+                id: 'montagem_bicicleta_nova',
+                number: '20',
+                name: 'Montagem e ajuste de bicicleta nova',
+                shortName: 'Montagem de bike nova',
+                isExclusive: true,
+                description: 'Montagem, regulagens e conferência final de bicicleta nova.',
+                symptoms: [
+                    'Montagem completa de bicicleta nova',
+                    'Ajuste de câmbios e freios',
+                    'Conferência final e aperto geral'
+                ]
+            },
             geral_sem_suspensao: {
                 id: 'geral_sem_suspensao',
                 number: '18',
@@ -750,6 +763,10 @@
                 return partSelections.get(partId);
             }
 
+            function isExclusivePart(part) {
+                return part.isGeneral || part.isExclusive;
+            }
+
             const partButtonsGrid = document.getElementById('partButtonsGrid');
             const generalButtonsGrid = document.getElementById('generalButtonsGrid');
             const selectedPartTitle = document.getElementById('selectedPartTitle');
@@ -779,7 +796,7 @@
                     const wrapper = document.createElement('div');
                     wrapper.className = 'flex min-w-0 items-stretch gap-1';
 
-                    if (part.isGeneral) {
+                    if (isExclusivePart(part)) {
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = `flex min-w-0 flex-1 items-center gap-3 p-3 rounded-2xl border text-left transition ${
@@ -794,7 +811,9 @@
                             <div class="min-w-0">
                                 <div class="text-xs sm:text-sm font-bold leading-tight truncate">${part.name}</div>
                                 <div class="text-[11px] mt-0.5 truncate ${isActive ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}">
-                                    ${part.id === 'geral_com_suspensao' ? 'Todas as 13 partes incluídas' : '12 partes (exclui suspensão)'}
+                                    ${part.isGeneral
+                                        ? (part.id === 'geral_com_suspensao' ? 'Todas as 13 partes incluídas' : '12 partes (exclui suspensão)')
+                                        : 'Montagem individual de bicicleta nova'}
                                 </div>
                             </div>
                         `;
@@ -817,9 +836,9 @@
                             <span class="truncate">${part.shortName}</span>
                         `;
                         btn.addEventListener('click', () => selectPart(part.id, false));
-                            wrapper.appendChild(btn);
-                            wrapper.appendChild(createPartSelectionToggle(part, isIncluded));
-                            partButtonsGrid.appendChild(wrapper);
+                        wrapper.appendChild(btn);
+                        wrapper.appendChild(createPartSelectionToggle(part, isIncluded));
+                        partButtonsGrid.appendChild(wrapper);
                     }
                 });
             }
@@ -1030,12 +1049,12 @@
             function selectPart(partId, shouldScrollOnMobile = true) {
                 if (!BIKE_PARTS[partId]) return;
                 const part = BIKE_PARTS[partId];
-                if (part.isGeneral) {
+                if (isExclusivePart(part)) {
                     state.selectedPartIds.clear();
                 } else {
-                    state.selectedPartIds.forEach((selectedId) => {
-                        if (BIKE_PARTS[selectedId].isGeneral) state.selectedPartIds.delete(selectedId);
-                    });
+                    state.selectedPartIds = new Set(
+                        Array.from(state.selectedPartIds).filter((selectedId) => !isExclusivePart(BIKE_PARTS[selectedId]))
+                    );
                 }
                 state.selectedPartIds.add(partId);
                 state.partId = partId;
@@ -1059,12 +1078,12 @@
                     }
                 } else {
                     const part = BIKE_PARTS[partId];
-                    if (part.isGeneral) {
+                    if (isExclusivePart(part)) {
                         state.selectedPartIds.clear();
                     } else {
-                        state.selectedPartIds.forEach((selectedId) => {
-                            if (BIKE_PARTS[selectedId].isGeneral) state.selectedPartIds.delete(selectedId);
-                        });
+                        state.selectedPartIds = new Set(
+                            Array.from(state.selectedPartIds).filter((selectedId) => !isExclusivePart(BIKE_PARTS[selectedId]))
+                        );
                     }
                     state.selectedPartIds.add(partId);
                     state.partId = partId;
